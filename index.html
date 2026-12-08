@@ -44,7 +44,13 @@
     <li>Open a terminal in the project folder. Review <a href="install.sh">the installer</a>, then run it as your normal user. Keep <a href="uu-linux.service">the systemd unit</a> next to the script.</li>
   </ol>
   <pre tabindex="0" aria-label="Run the installer"><code>sh ./install.sh</code></pre>
-  <p>The script downloads the pinned NetEase archive, checks it and the unit before asking for sudo, and starts UU without enabling it at boot. It refuses to replace an existing installation. The project does not redistribute the booster.</p>
+  <h3 id="installer-actions">What <code>install.sh</code> does</h3>
+  <ol>
+    <li><strong>Checks the host and download.</strong> It checks for x86-64, systemd, <code>/dev/net/tun</code>, and an existing UU installation. It verifies the bundled unit, uses <code>curl</code> to download the <a href="https://uurouter.gdl.netease.com/uuplugin/steam-deck-plugin-x86_64/v14.14.4/uu.tar.gz">pinned NetEase archive</a> over HTTPS, verifies its SHA-256, and extracts it into a temporary directory. A checksum failure stops the install before sudo.</li>
+    <li><strong>Installs and starts the service.</strong> It uses <code>sudo mkdir</code> and <code>sudo install</code> to put the core, guardian and config in <code>/opt/uu-linux</code> and the unit in <code>/etc/systemd/system/uu-linux.service</code>. It runs <code>sudo systemctl daemon-reload</code>, <code>sudo systemctl start uu-linux.service</code>, and checks that the service is active. It removes its temporary files when it exits.</li>
+  </ol>
+  <p><strong>What it does not do:</strong> it doesn't install dependencies, overwrite an existing UU installation, sign into your account, pair the device, start a boost, or enable boot startup. The script doesn't write firewall rules. The running NetEase core talks to NetEase so the phone app can see it, and the core can change routes and firewall rules when you boost.</p>
+  <p>The project does not redistribute the booster.</p>
 </section>
 
 <section aria-labelledby="pair">
@@ -60,25 +66,21 @@
 
 <section aria-labelledby="boot">
   <h2 id="boot">3. Optional: keep the device ready at boot</h2>
-  <p>Starting the service makes your PC available in the app. It does not send a command to boost a game. Stop any active boost in the app before testing a service restart, and leave any automatic acceleration setting off. Check that the service is active and the UU tunnel <code>tun163</code> is absent before enabling startup.</p>
+  <p>Starting the service makes your PC available in the app. It does not send a command to boost a game. Stop boosting in the phone app first and make sure no game is using UU. If the app shows stopped but <code>tun163</code> is still listed, it may be left over from the previous boost. Restart the service once, then check that the tunnel stays absent before enabling startup.</p>
   <pre tabindex="0" aria-label="Enable only after verifying idle startup"><code>(
 set -eu
-if ip link show dev tun163 &gt;/dev/null 2&gt;&amp;1; then
-    printf '%s\n' 'Stop boosting in the phone app first.' &gt;&amp;2
-    exit 1
-fi
 sudo systemctl restart uu-linux.service
 for second in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
     sleep 1
     systemctl is-active --quiet uu-linux.service
     if ip link show dev tun163 &gt;/dev/null 2&gt;&amp;1; then
-        printf '%s\n' 'UU resumed a boost. Boot startup was not enabled.' &gt;&amp;2
+        printf '%s\n' 'UU opened a tunnel after restart. The boot setting was not changed.' &gt;&amp;2
         exit 1
     fi
 done
 sudo systemctl enable uu-linux.service
 )</code></pre>
-  <p class="note">Restarting the service during an active boost can disrupt your game. The unit cannot override an acceleration request saved by the app or sent by NetEase.</p>
+  <p class="note">Keep any automatic acceleration setting off if the app offers one. The unit cannot override a boost requested by the app or NetEase.</p>
 </section>
 
 <section aria-labelledby="check">

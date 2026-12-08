@@ -10,6 +10,8 @@ Run NetEase’s official Steam Deck booster core on x86-64 Linux. Choose and sta
 sh ./install.sh
 ```
 
-The script verifies the systemd unit and a pinned archive downloaded directly from NetEase before asking for `sudo`. It starts the service once, leaves boot startup disabled, and refuses to overwrite an existing installation or pairing. It does not start a game boost.
+The only download the installer makes is the pinned archive from NetEase. Before asking for `sudo`, it verifies both the archive and the bundled unit. With `sudo`, it installs under `/opt/uu-linux` and `/etc/systemd/system/`, runs `systemctl daemon-reload`, and starts `uu-linux.service`.
+
+It does not install dependencies, overwrite an existing setup, sign in, pair the device, start a game boost, or enable boot startup. [See exactly what the installer does](https://gowanginc.github.io/uu-linux/#installer-actions), including what the running NetEase core does separately.
 
 **[Full setup guide →](https://gowanginc.github.io/uu-linux/)** Requirements, phone pairing, optional startup at boot, and how to stop the service.
