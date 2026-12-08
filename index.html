@@ -38,44 +38,13 @@
 
 <section aria-labelledby="install">
   <h2 id="install">1. Install and start the service</h2>
-  <p>You need an x86-64 Linux system with systemd, <code>/dev/net/tun</code>, working netfilter/iptables, <code>ip</code>, <code>pgrep</code>, <code>curl</code>, GNU Coreutils, <code>tar</code>, and sudo access. Keep the PC on a trusted network: the core runs as root, opens local network listeners, and can change routes and firewall rules. Do not port-forward its listeners.</p>
-  <p><a href="uu-linux.service" download>Download the systemd unit</a> and open a terminal in the folder where you saved it. The commands below are for a fresh install; they refuse to replace an existing installation or unit.</p>
-  <pre tabindex="0" aria-label="Fresh installation commands"><code>(
-set -eu
-if [ -e /opt/uu-linux ] || [ -L /opt/uu-linux ] ||
-   [ -e /etc/systemd/system/uu-linux.service ] ||
-   [ -L /etc/systemd/system/uu-linux.service ] ||
-   systemctl cat uuplugin.service &gt;/dev/null 2&gt;&amp;1 ||
-   pgrep -x uuplugin &gt;/dev/null; then
-    printf '%s\n' 'An existing UU installation was found. Nothing changed.' >&amp;2
-    exit 1
-fi
-test -f uu-linux.service
-printf '%s  %s\n' \
-  96b939a0c80faed41b0318599c80cb7e0d4c3d12c333e6a22ae4b41beecb6e9e \
-  uu-linux.service | sha256sum -c -
-test "$(uname -m)" = x86_64
-test -c /dev/net/tun
-work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
-curl -fL --proto '=https' --proto-redir '=https' \
-  'https://uurouter.gdl.netease.com/uuplugin/steam-deck-plugin-x86_64/v14.14.4/uu.tar.gz' \
-  -o "$work/uu.tar.gz"
-printf '%s  %s\n' \
-  f932025cd6f7b4a2a825de79515381f80532e921447951f2fc774108e994a0b6 \
-  "$work/uu.tar.gz" | sha256sum -c -
-tar --no-same-owner --no-same-permissions -xzf "$work/uu.tar.gz" \
-  -C "$work" uuplugin xuplugin-guardian uu.conf
-sudo mkdir -m 0700 /opt/uu-linux
-sudo install -o root -g root -m 0700 \
-  "$work/uuplugin" "$work/xuplugin-guardian" /opt/uu-linux/
-sudo install -o root -g root -m 0600 "$work/uu.conf" /opt/uu-linux/
-sudo install -o root -g root -m 0644 uu-linux.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl start uu-linux.service
-systemctl is-active uu-linux.service
-)</code></pre>
-  <p>The archive comes directly from NetEase. If its checksum does not match, stop rather than running a different payload as root. This guide does not redistribute the booster.</p>
+  <p>You need an x86-64 Linux system with systemd, <code>/dev/net/tun</code>, working netfilter/iptables, <code>ip</code>, <code>pgrep</code>, <code>curl</code>, GNU Coreutils and tar, and sudo access. Keep the PC on a trusted network: the core runs as root, opens local network listeners, and can change routes and firewall rules. Do not port-forward its listeners.</p>
+  <ol>
+    <li><a href="https://github.com/GowangInc/uu-linux/archive/refs/heads/main.zip">Download the project ZIP</a> and extract it, or clone the <a href="https://github.com/GowangInc/uu-linux">GitHub repository</a>.</li>
+    <li>Open a terminal in the project folder. Review <a href="install.sh">the installer</a>, then run it as your normal user. Keep <a href="uu-linux.service">the systemd unit</a> next to the script.</li>
+  </ol>
+  <pre tabindex="0" aria-label="Run the installer"><code>sh ./install.sh</code></pre>
+  <p>The script downloads the pinned NetEase archive, checks it and the unit before asking for sudo, and starts UU without enabling it at boot. It refuses to replace an existing installation. The project does not redistribute the booster.</p>
 </section>
 
 <section aria-labelledby="pair">
