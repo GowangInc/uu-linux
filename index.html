@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Run NetEase UU's official Steam Deck core on x86-64 Linux and control game boosts from the official UU console app.">
+<title>UU on Linux · Setup guide</title>
+<style>
+  :root { color-scheme: light dark; --page: #f4f7fa; --ink: #162638; --muted: #46596e; --panel: #fff; --line: #d1dbe4; --accent: #075d77; }
+  @media (prefers-color-scheme: dark) { :root { --page: #101923; --ink: #edf4fa; --muted: #aebfd0; --panel: #172635; --line: #364a5e; --accent: #86d8ed; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+  main { width: min(100% - 2rem, 50rem); margin: 3.5rem auto; }
+  h1, h2 { line-height: 1.18; }
+  h1 { font-size: clamp(2.25rem, 7vw, 4.125rem); letter-spacing: -.04em; margin: .25em 0 .45em; }
+  h2 { font-size: 1.5rem; margin-top: 2em; }
+  a { color: var(--accent); text-underline-offset: .16em; overflow-wrap: anywhere; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .eyebrow { color: var(--muted); font-size: .875rem; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
+  .lead { font-size: 1.15rem; max-width: 42rem; }
+  .note, pre { padding: .9rem 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: .4rem; }
+  .note { border-inline-start: .25rem solid var(--accent); }
+  pre { overflow: auto; }
+  code { font-family: ui-monospace, monospace; font-size: .9em; }
+  li + li { margin-top: .4em; }
+  footer { margin-top: 2.75rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); }
+  @media (max-width: 32rem) { main { margin: 2rem auto; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="eyebrow">Linux setup guide · x86-64 + systemd</p>
+  <h1>Run NetEase UU on Linux</h1>
+  <p class="lead">The official Steam Deck core runs on your Linux PC. Use NetEase’s UU console app to pair it, choose a game and region, and start or stop boosting.</p>
+  <p>Tested with NetEase core <strong>v14.14.4</strong> on Linux Mint 22.3. This is an independent setup guide, not an official Linux desktop client.</p>
+</header>
+
+<section aria-labelledby="install">
+  <h2 id="install">1. Install and start the service</h2>
+  <p>You need an x86-64 Linux system with systemd, <code>/dev/net/tun</code>, working netfilter/iptables, <code>ip</code>, <code>pgrep</code>, <code>curl</code>, GNU Coreutils, <code>tar</code>, and sudo access. Keep the PC on a trusted network: the core runs as root, opens local network listeners, and can change routes and firewall rules. Do not port-forward its listeners.</p>
+  <p><a href="uu-linux.service" download>Download the systemd unit</a> and open a terminal in the folder where you saved it. The commands below are for a fresh install; they refuse to replace an existing installation or unit.</p>
+  <pre tabindex="0" aria-label="Fresh installation commands"><code>(
+set -eu
+if [ -e /opt/uu-linux ] || [ -L /opt/uu-linux ] ||
+   [ -e /etc/systemd/system/uu-linux.service ] ||
+   [ -L /etc/systemd/system/uu-linux.service ] ||
+   systemctl cat uuplugin.service &gt;/dev/null 2&gt;&amp;1 ||
+   pgrep -x uuplugin &gt;/dev/null; then
+    printf '%s\n' 'An existing UU installation was found. Nothing changed.' >&amp;2
+    exit 1
+fi
+test -f uu-linux.service
+printf '%s  %s\n' \
+  96b939a0c80faed41b0318599c80cb7e0d4c3d12c333e6a22ae4b41beecb6e9e \
+  uu-linux.service | sha256sum -c -
+test "$(uname -m)" = x86_64
+test -c /dev/net/tun
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+curl -fL --proto '=https' --proto-redir '=https' \
+  'https://uurouter.gdl.netease.com/uuplugin/steam-deck-plugin-x86_64/v14.14.4/uu.tar.gz' \
+  -o "$work/uu.tar.gz"
+printf '%s  %s\n' \
+  f932025cd6f7b4a2a825de79515381f80532e921447951f2fc774108e994a0b6 \
+  "$work/uu.tar.gz" | sha256sum -c -
+tar --no-same-owner --no-same-permissions -xzf "$work/uu.tar.gz" \
+  -C "$work" uuplugin xuplugin-guardian uu.conf
+sudo mkdir -m 0700 /opt/uu-linux
+sudo install -o root -g root -m 0700 \
+  "$work/uuplugin" "$work/xuplugin-guardian" /opt/uu-linux/
+sudo install -o root -g root -m 0600 "$work/uu.conf" /opt/uu-linux/
+sudo install -o root -g root -m 0644 uu-linux.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start uu-linux.service
+systemctl is-active uu-linux.service
+)</code></pre>
+  <p>The archive comes directly from NetEase. If its checksum does not match, stop rather than running a different payload as root. This guide does not redistribute the booster.</p>
+</section>
+
+<section aria-labelledby="pair">
+  <h2 id="pair">2. Pair the PC and start a boost</h2>
+  <ol>
+    <li>Install <a href="https://uu.163.com/console/">NetEase’s UU console app (UU主机加速器)</a> and sign in. Put the phone and PC on the same LAN for initial pairing.</li>
+    <li>In the app, open <strong>用硬件加速 → Steam 硬件</strong> and bind the device. If discovery does not find it, display the pairing QR on your Linux terminal and scan it in the app. Keep the QR private.</li>
+    <li>Choose the game and region, then start boosting. Stop the boost in the app when you are done. You can leave the Linux service running.</li>
+  </ol>
+  <pre tabindex="0" aria-label="Display the private pairing QR"><code>sudo cat /opt/uu-linux/.steam_deck_sn_qrcode</code></pre>
+  <p>See <a href="https://router.uu.163.com/app/html/online/baike_share.html?baike_id=63ec9d92b2d9f77dc9a8dde6">NetEase’s Steam hardware pairing guide</a> for the official app screens.</p>
+</section>
+
+<section aria-labelledby="boot">
+  <h2 id="boot">3. Optional: keep the device ready at boot</h2>
+  <p>Starting the service makes your PC available in the app. It does not send a command to boost a game. Stop any active boost in the app before testing a service restart, and leave any automatic acceleration setting off. Check that the service is active and the UU tunnel <code>tun163</code> is absent before enabling startup.</p>
+  <pre tabindex="0" aria-label="Enable only after verifying idle startup"><code>(
+set -eu
+if ip link show dev tun163 &gt;/dev/null 2&gt;&amp;1; then
+    printf '%s\n' 'Stop boosting in the phone app first.' &gt;&amp;2
+    exit 1
+fi
+sudo systemctl restart uu-linux.service
+for second in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    sleep 1
+    systemctl is-active --quiet uu-linux.service
+    if ip link show dev tun163 &gt;/dev/null 2&gt;&amp;1; then
+        printf '%s\n' 'UU resumed a boost. Boot startup was not enabled.' &gt;&amp;2
+        exit 1
+    fi
+done
+sudo systemctl enable uu-linux.service
+)</code></pre>
+  <p class="note">Restarting the service during an active boost can disrupt your game. The unit cannot override an acceleration request saved by the app or sent by NetEase.</p>
+</section>
+
+<section aria-labelledby="check">
+  <h2 id="check">Check or stop the service</h2>
+  <pre tabindex="0" aria-label="Check service and tunnel"><code>systemctl status uu-linux.service --no-pager
+ip -s link show dev tun163</code></pre>
+  <p>If UU says it is boosting, the tunnel should exist. If you want to stop the service and turn off boot startup without removing your pairing:</p>
+  <pre tabindex="0" aria-label="Disable and stop the service"><code>sudo systemctl disable --now uu-linux.service</code></pre>
+</section>
+
+<footer>NetEase UU and Steam Deck belong to their respective owners. Use the official app for account sign-in and device control.</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,24 @@
+[Unit]
+Description=NetEase UU game booster (Steam Deck core)
+Wants=network-online.target
+After=network-online.target
+AssertArchitecture=x86-64
+AssertPathExists=/dev/net/tun
+
+[Service]
+Type=exec
+# The core writes pairing state beside its executable and uses /tmp/uu.
+# Keep both paths on the same private, root-owned persistent directory.
+WorkingDirectory=/opt/uu-linux
+PrivateTmp=yes
+BindPaths=/opt/uu-linux:/tmp/uu
+UMask=0077
+ExecStart=/opt/uu-linux/uuplugin /opt/uu-linux/uu.conf
+# Signal the core first; its guardian may still be undoing traffic rules.
+ExecStop=-/usr/bin/kill -TERM ${MAINPID}
+ExecStop=/bin/sh -ec 'cg=$$(cat /proc/self/cgroup); while pids=$$(pgrep -x xuplugin-guardi); do found=; for pid in $$pids; do if [ "$$(cat /proc/$$pid/cgroup 2>/dev/null)" = "$$cg" ]; then found=1; break; fi; done; [ "$$found" ] || break; sleep 0.2; done'
+KillMode=mixed
+TimeoutStopSec=45s
+
+[Install]
+WantedBy=multi-user.target
